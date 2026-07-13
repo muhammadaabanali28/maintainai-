@@ -1,0 +1,188 @@
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — MaintainIQ</title>
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="btn btn-icon btn-secondary" id="menu-toggle" style="display:none">☰</button>
+        <span id="topbar-title" class="topbar-title">Dashboard</span>
+      </div>
+      <div class="topbar-actions">
+        <a href="assets.html?action=new" class="btn btn-primary btn-sm">➕ New Asset</a>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <!-- STATS -->
+      <div class="stat-grid" id="stats-grid">
+        <div class="skeleton" style="height:100px;border-radius:16px"></div>
+        <div class="skeleton" style="height:100px;border-radius:16px"></div>
+        <div class="skeleton" style="height:100px;border-radius:16px"></div>
+        <div class="skeleton" style="height:100px;border-radius:16px"></div>
+        <div class="skeleton" style="height:100px;border-radius:16px"></div>
+        <div class="skeleton" style="height:100px;border-radius:16px"></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px" id="dashboard-grid">
+        <!-- RECENT ISSUES -->
+        <div class="card" style="grid-column:span 2">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="card-title">⚠️ Recent Issues</h2>
+            <a href="issues.html" class="btn btn-secondary btn-sm">View All</a>
+          </div>
+          <div id="recent-issues-table">
+            <div class="skeleton" style="height:200px;border-radius:12px"></div>
+          </div>
+        </div>
+
+        <!-- ASSET STATUS BREAKDOWN -->
+        <div class="card">
+          <h2 class="card-title mb-4">🏗️ Asset Status Overview</h2>
+          <div id="asset-status-breakdown">
+            <div class="skeleton" style="height:160px;border-radius:8px"></div>
+          </div>
+        </div>
+
+        <!-- QUICK ACTIONS -->
+        <div class="card">
+          <h2 class="card-title mb-4">⚡ Quick Actions</h2>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <a href="assets.html?action=new" class="btn btn-secondary" style="justify-content:flex-start">🏗️ Register New Asset</a>
+            <a href="issues.html" class="btn btn-secondary" style="justify-content:flex-start">⚠️ View All Issues</a>
+            <a href="assets.html" class="btn btn-secondary" style="justify-content:flex-start">🔍 Search Assets</a>
+            <a href="issues.html?filter=critical" class="btn btn-danger" style="justify-content:flex-start">🔴 Critical Issues</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script type="module">
+  import { initLayout, showToast, formatDateTime, statusBadge, priorityBadge } from './js/ui.js';
+  import { getDashboardStats, getIssues, getAssets } from './js/data.js';
+
+  async function init() {
+    const user = await initLayout('Dashboard', 'dashboard');
+    if (!user) return;
+
+    try {
+      const [stats, issues, assets] = await Promise.all([
+        getDashboardStats(),
+        getIssues(),
+        getAssets(),
+      ]);
+      renderStats(stats);
+      renderRecentIssues(issues.slice(0, 8));
+      renderAssetStatus(assets);
+    } catch (err) {
+      showToast('Failed to load dashboard data', 'error');
+    }
+  }
+
+  function renderStats(s) {
+    document.getElementById('stats-grid').innerHTML = `
+      <div class="stat-card accent">
+        <div class="stat-icon">🏗️</div>
+        <div class="stat-value">${s.totalAssets}</div>
+        <div class="stat-label">Total Assets</div>
+      </div>
+      <div class="stat-card success">
+        <div class="stat-icon">✅</div>
+        <div class="stat-value">${s.operational}</div>
+        <div class="stat-label">Operational</div>
+      </div>
+      <div class="stat-card warning">
+        <div class="stat-icon">⚠️</div>
+        <div class="stat-value">${s.openIssues}</div>
+        <div class="stat-label">Open Issues</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-icon">🔴</div>
+        <div class="stat-value">${s.criticalIssues}</div>
+        <div class="stat-label">Critical Issues</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-icon">🚫</div>
+        <div class="stat-value">${s.outOfService}</div>
+        <div class="stat-label">Out of Service</div>
+      </div>
+      <div class="stat-card success">
+        <div class="stat-icon">🎉</div>
+        <div class="stat-value">${s.resolvedToday}</div>
+        <div class="stat-label">Resolved Today</div>
+      </div>
+    `;
+  }
+
+  function renderRecentIssues(issues) {
+    if (!issues.length) {
+      document.getElementById('recent-issues-table').innerHTML = `<div class="empty-state"><div class="empty-icon">✅</div><h3>No issues yet</h3><p>All assets are running smoothly.</p></div>`;
+      return;
+    }
+    document.getElementById('recent-issues-table').innerHTML = `
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Issue #</th>
+              <th>Title</th>
+              <th>Asset</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Reported</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${issues.map(i => `
+              <tr>
+                <td><code style="color:var(--accent);font-size:12px">${i.issue_number}</code></td>
+                <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i.title}</td>
+                <td style="font-size:13px;color:var(--text-secondary)">${i.asset?.name || '—'}</td>
+                <td>${priorityBadge(i.priority)}</td>
+                <td><span class="badge" style="background:rgba(255,255,255,0.06);color:var(--text-secondary)">${i.status}</span></td>
+                <td style="font-size:12px;color:var(--text-muted)">${new Date(i.created_at).toLocaleDateString()}</td>
+                <td><a href="issue-detail.html?id=${i.id}" class="btn btn-secondary btn-sm">View</a></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderAssetStatus(assets) {
+    const statuses = ['Operational','Issue Reported','Under Inspection','Under Maintenance','Out of Service','Retired'];
+    const counts = {};
+    statuses.forEach(s => counts[s] = assets.filter(a => a.status === s).length);
+    const total = assets.length || 1;
+    const colors = { 'Operational':'#00E676','Issue Reported':'#FFB300','Under Inspection':'#7C4DFF','Under Maintenance':'#FF9800','Out of Service':'#FF5252','Retired':'#4A5568' };
+
+    document.getElementById('asset-status-breakdown').innerHTML = statuses
+      .filter(s => counts[s] > 0)
+      .map(s => `
+        <div style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+            <span>${s}</span>
+            <span style="color:var(--text-muted)">${counts[s]} / ${assets.length}</span>
+          </div>
+          <div style="background:var(--border);border-radius:4px;height:8px;overflow:hidden">
+            <div style="height:100%;background:${colors[s]};width:${Math.round(counts[s]/total*100)}%;border-radius:4px;transition:width 0.6s ease"></div>
+          </div>
+        </div>
+      `).join('');
+  }
+
+  init();
+</script>
+</body>
+</html>

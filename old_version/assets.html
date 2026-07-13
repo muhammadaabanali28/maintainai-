@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assets — MaintainIQ</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <style>
+    .asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    .asset-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; transition: var(--transition); cursor: pointer; }
+    .asset-card:hover { border-color: var(--border-hover); transform: translateY(-2px); box-shadow: var(--shadow-glow); }
+    .asset-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .asset-code { font-size: 11px; font-weight: 700; color: var(--accent); font-family: monospace; background: var(--accent-dim); padding: 3px 8px; border-radius: 4px; }
+    .asset-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .asset-meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 12px; flex-wrap: wrap; }
+    .asset-meta span { display: flex; align-items: center; gap: 4px; }
+    .modal-lg { max-width: 680px; }
+    .form-section-title { font-size: 13px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; margin: 20px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="btn btn-icon btn-secondary" id="menu-toggle">☰</button>
+        <span class="topbar-title" id="topbar-title">Assets</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="openNewAssetModal()" id="add-asset-btn">➕ Add Asset</button>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <div class="page-header">
+        <h1>Asset Registry</h1>
+        <p>Manage and track all physical assets in your organization.</p>
+      </div>
+
+      <!-- FILTERS -->
+      <div class="filter-bar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" placeholder="Search assets, codes, locations..." />
+        </div>
+        <select class="filter-select" id="filter-status">
+          <option value="">All Statuses</option>
+          <option>Operational</option>
+          <option>Issue Reported</option>
+          <option>Under Inspection</option>
+          <option>Under Maintenance</option>
+          <option>Out of Service</option>
+          <option>Retired</option>
+        </select>
+        <select class="filter-select" id="filter-category">
+          <option value="">All Categories</option>
+          <option>Electronics</option>
+          <option>HVAC</option>
+          <option>Mechanical</option>
+          <option>Electrical</option>
+          <option>Safety</option>
+          <option>Plumbing</option>
+          <option>IT Equipment</option>
+          <option>Furniture</option>
+          <option>Vehicle</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="clearFilters()">✕ Clear</button>
+      </div>
+
+      <!-- ASSET GRID -->
+      <div class="asset-grid" id="asset-grid">
+        ${[1,2,3,4,5,6].map(()=>`<div class="skeleton" style="height:140px;border-radius:16px"></div>`).join('')}
+      </div>
+      <div id="empty-assets" class="empty-state hidden">
+        <div class="empty-icon">🏗️</div>
+        <h3>No assets found</h3>
+        <p>Try adjusting your filters or <button onclick="openNewAssetModal()" class="btn btn-primary btn-sm" style="display:inline-flex">add a new asset</button></p>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- NEW ASSET MODAL -->
+<div class="modal-overlay" id="new-asset-modal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 class="modal-title">🏗️ Register New Asset</h2>
+      <button class="btn btn-icon btn-secondary" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="form-section-title">Basic Information</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Asset Name *</label>
+        <input type="text" id="a-name" class="form-control" placeholder="Classroom Projector 01" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Category *</label>
+        <select id="a-category" class="form-control" onchange="autoCode()">
+          <option value="">Select category</option>
+          <option>Electronics</option><option>HVAC</option><option>Mechanical</option>
+          <option>Electrical</option><option>Safety</option><option>Plumbing</option>
+          <option>IT Equipment</option><option>Furniture</option><option>Vehicle</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Asset Code * <button type="button" onclick="autoCode()" style="background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer">↻ Auto</button></label>
+        <input type="text" id="a-code" class="form-control" placeholder="e.g. PROJ-001" />
+        <div class="form-hint">Must be unique. Scanning QR will always find this asset by code.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Location *</label>
+        <input type="text" id="a-location" class="form-control" placeholder="Room 201, Block A" />
+      </div>
+    </div>
+
+    <div class="form-section-title">Technical Details</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Model / Make</label>
+        <input type="text" id="a-model" class="form-control" placeholder="Epson EB-X41" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Serial Number</label>
+        <input type="text" id="a-serial" class="form-control" placeholder="SN-XXXXXXX" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Condition</label>
+        <select id="a-condition" class="form-control">
+          <option>Good</option><option>Fair</option><option>Poor</option><option>Critical</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Initial Status</label>
+        <select id="a-status" class="form-control">
+          <option>Operational</option><option>Out of Service</option><option>Under Maintenance</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-section-title">Service Dates</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Last Service Date</label>
+        <input type="date" id="a-last-service" class="form-control" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Next Service Date</label>
+        <input type="date" id="a-next-service" class="form-control" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <textarea id="a-description" class="form-control" placeholder="Brief description of this asset..."></textarea>
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="save-asset-btn" onclick="saveAsset()">
+        <span id="save-asset-text">Create Asset</span>
+        <span class="spinner hidden" id="save-asset-spinner"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initLayout, showToast, statusBadge, formatDate, generateAssetCode } from './js/ui.js';
+  import { getAssets, createAsset } from './js/data.js';
+  import { getCurrentUser } from './js/auth.js';
+
+  let currentUser = null;
+  let allAssets = [];
+
+  async function init() {
+    currentUser = await initLayout('Assets', 'assets');
+    if (!currentUser) return;
+
+    // Admin only can add assets
+    if (currentUser.role !== 'admin') {
+      document.getElementById('add-asset-btn').style.display = 'none';
+    }
+
+    // Open new modal from URL param
+    const params = new URLSearchParams(location.search);
+    if (params.get('action') === 'new') openNewAssetModal();
+
+    await loadAssets();
+
+    // Filter listeners
+    document.getElementById('search-input').addEventListener('input', filterAssets);
+    document.getElementById('filter-status').addEventListener('change', filterAssets);
+    document.getElementById('filter-category').addEventListener('change', filterAssets);
+  }
+
+  async function loadAssets() {
+    try {
+      allAssets = await getAssets();
+      renderAssets(allAssets);
+    } catch (e) {
+      showToast('Failed to load assets', 'error');
+    }
+  }
+
+  function filterAssets() {
+    const search = document.getElementById('search-input').value.toLowerCase();
+    const status = document.getElementById('filter-status').value;
+    const category = document.getElementById('filter-category').value;
+    const filtered = allAssets.filter(a => {
+      const matchSearch = !search || a.name.toLowerCase().includes(search) || a.asset_code.toLowerCase().includes(search) || (a.location||'').toLowerCase().includes(search);
+      const matchStatus = !status || a.status === status;
+      const matchCat = !category || a.category === category;
+      return matchSearch && matchStatus && matchCat;
+    });
+    renderAssets(filtered);
+  }
+
+  function renderAssets(assets) {
+    const grid = document.getElementById('asset-grid');
+    const empty = document.getElementById('empty-assets');
+    if (!assets.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+    empty.classList.add('hidden');
+    grid.innerHTML = assets.map(a => `
+      <div class="asset-card" onclick="window.location.href='asset-detail.html?id=${a.id}'">
+        <div class="asset-card-header">
+          <span class="asset-code">${a.asset_code}</span>
+          ${statusBadge(a.status)}
+        </div>
+        <div class="asset-name">${a.name}</div>
+        <div class="asset-meta" style="margin-bottom:12px">
+          <span>📁 ${a.category}</span>
+          <span>📍 ${a.location}</span>
+          <span>💡 ${a.condition}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted)">
+          <span>Next service: ${formatDate(a.next_service_date)}</span>
+          <span style="color:var(--accent)">View →</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.clearFilters = () => {
+    document.getElementById('search-input').value = '';
+    document.getElementById('filter-status').value = '';
+    document.getElementById('filter-category').value = '';
+    renderAssets(allAssets);
+  };
+
+  window.openNewAssetModal = () => document.getElementById('new-asset-modal').classList.add('open');
+  window.closeModal = () => document.getElementById('new-asset-modal').classList.remove('open');
+
+  window.autoCode = () => {
+    const cat = document.getElementById('a-category').value;
+    if (cat) document.getElementById('a-code').value = generateAssetCode(cat);
+  };
+
+  window.saveAsset = async () => {
+    const name = document.getElementById('a-name').value.trim();
+    const category = document.getElementById('a-category').value;
+    const asset_code = document.getElementById('a-code').value.trim().toUpperCase();
+    const location = document.getElementById('a-location').value.trim();
+
+    if (!name || !category || !asset_code || !location) { showToast('Please fill required fields.', 'warning'); return; }
+
+    const btn = document.getElementById('save-asset-btn');
+    const spinner = document.getElementById('save-asset-spinner');
+    const btnText = document.getElementById('save-asset-text');
+    btn.disabled = true; spinner.classList.remove('hidden'); btnText.textContent = 'Saving...';
+
+    try {
+      await createAsset({
+        name, category, asset_code, location,
+        model: document.getElementById('a-model').value.trim(),
+        serial_number: document.getElementById('a-serial').value.trim(),
+        condition: document.getElementById('a-condition').value,
+        status: document.getElementById('a-status').value,
+        description: document.getElementById('a-description').value.trim(),
+        last_service_date: document.getElementById('a-last-service').value || null,
+        next_service_date: document.getElementById('a-next-service').value || null,
+        created_by: currentUser.id,
+        created_by_name: currentUser.full_name,
+      });
+      showToast(`Asset "${name}" created successfully! 🎉`, 'success');
+      window.closeModal();
+      await loadAssets();
+    } catch (e) {
+      showToast(e.message || 'Failed to create asset', 'error');
+    } finally {
+      btn.disabled = false; spinner.classList.add('hidden'); btnText.textContent = 'Create Asset';
+    }
+  };
+
+  init();
+</script>
+</body>
+</html>

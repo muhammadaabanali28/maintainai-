@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report Issue — MaintainIQ</title>
+  <meta name="description" content="Report a maintenance issue for this asset." />
+  <link rel="stylesheet" href="css/main.css" />
+  <style>
+    .ai-loading { display: flex; align-items: center; gap: 10px; color: var(--accent); font-size: 14px; padding: 12px; }
+    .editable-field { position: relative; }
+    .ai-indicator { position: absolute; top: -8px; right: 0; }
+    .cause-list { list-style: none; padding: 0; }
+    .cause-list li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; font-size: 13px; color: var(--text-secondary); border-bottom: 1px solid var(--border); }
+    .cause-list li:last-child { border-bottom: none; }
+    .success-screen { text-align: center; padding: 40px 20px; }
+  </style>
+</head>
+<body class="public-page">
+
+  <header class="public-header">
+    <a href="#" id="back-btn" style="font-size:14px;color:var(--text-secondary)">← Back</a>
+    <span style="font-size:20px;font-weight:800;background:linear-gradient(135deg,var(--accent),#7C4DFF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-left:12px">🔧 MaintainIQ</span>
+  </header>
+
+  <div class="public-body">
+
+    <!-- Loading -->
+    <div id="loading-state">
+      <div class="skeleton" style="height:24px;width:200px;margin-bottom:8px;border-radius:6px"></div>
+      <div class="skeleton" style="height:400px;border-radius:16px"></div>
+    </div>
+
+    <!-- Form -->
+    <div id="form-content" class="hidden">
+      <div class="page-header">
+        <h1>⚠️ Report an Issue</h1>
+        <p>Reporting issue for: <strong id="asset-name-display" style="color:var(--accent)"></strong></p>
+      </div>
+
+      <!-- Step 1: Describe the problem -->
+      <div class="card mb-4">
+        <h2 class="card-title mb-4">Step 1 — Describe the Problem</h2>
+
+        <div class="form-group">
+          <label class="form-label">Your Complaint (in your own words) *</label>
+          <textarea id="raw-complaint" class="form-control" rows="4" placeholder="E.g. The projector display is flickering and sometimes does not detect HDMI..."></textarea>
+          <div class="form-hint">Write naturally. Our AI will help structure your report.</div>
+        </div>
+
+        <button class="btn btn-primary" id="ai-triage-btn" onclick="runAITriage()">
+          🤖 Analyze with AI
+        </button>
+        <span style="font-size:12px;color:var(--text-muted);margin-left:12px">or fill details manually below ↓</span>
+      </div>
+
+      <!-- AI Output Box -->
+      <div class="ai-box hidden" id="ai-result-box">
+        <div class="ai-box-header">
+          <span>🤖</span>
+          <span>AI Issue Triage</span>
+          <span class="ai-tag">AI Suggested</span>
+          <span style="margin-left:auto;font-size:12px;color:var(--text-muted);font-weight:400">Review and edit before submitting</span>
+        </div>
+        <div id="ai-possible-causes" style="margin-bottom:12px;display:none">
+          <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Possible Causes</div>
+          <ul class="cause-list" id="causes-list"></ul>
+        </div>
+        <div id="ai-checks" style="display:none">
+          <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Initial Checks</div>
+          <ul class="cause-list" id="checks-list"></ul>
+        </div>
+        <div id="ai-recurring-warning" class="hidden" style="background:var(--danger-dim);border:1px solid var(--danger);border-radius:8px;padding:10px;font-size:13px;color:var(--danger);margin-top:10px">
+          ⚠️ <strong>Recurring Issue Detected:</strong> This asset has had similar issues before. Please escalate to senior technician.
+        </div>
+      </div>
+
+      <!-- Step 2: Issue Details -->
+      <div class="card mb-4">
+        <h2 class="card-title mb-4">Step 2 — Issue Details <span class="ai-tag" id="ai-filled-tag" style="display:none">AI Pre-filled</span></h2>
+
+        <div class="form-group editable-field">
+          <label class="form-label">Issue Title *</label>
+          <input type="text" id="issue-title" class="form-control" placeholder="Brief title for the issue" />
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select id="issue-category" class="form-control">
+              <option value="">Select category</option>
+              <option>Electrical</option><option>Mechanical</option><option>Plumbing</option>
+              <option>HVAC / Cooling</option><option>Structural</option><option>Safety</option>
+              <option>IT / Electronics</option><option>Leakage / Performance</option><option>Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Priority</label>
+            <select id="issue-priority" class="form-control">
+              <option value="Low">🟢 Low</option>
+              <option value="Medium" selected>🟡 Medium</option>
+              <option value="High">🟠 High</option>
+              <option value="Critical">🔴 Critical — Safety Risk</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Full Description *</label>
+          <textarea id="issue-description" class="form-control" rows="4" placeholder="Detailed description of the problem..."></textarea>
+        </div>
+      </div>
+
+      <!-- Step 3: Your Info + Evidence -->
+      <div class="card mb-4">
+        <h2 class="card-title mb-4">Step 3 — Your Information (Optional)</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Your Name</label>
+            <input type="text" id="reporter-name" class="form-control" placeholder="Muhammad Ali" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Contact (Phone/Email)</label>
+            <input type="text" id="reporter-contact" class="form-control" placeholder="0300-0000000" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Evidence Photo (Optional)</label>
+          <input type="file" id="evidence-file" class="form-control" accept="image/*,video/*" />
+          <div class="form-hint">Upload a photo or short video of the issue.</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-lg w-full" id="submit-btn" onclick="submitIssue()">
+        <span id="submit-text">Submit Issue Report</span>
+        <span class="spinner hidden" id="submit-spinner"></span>
+      </button>
+    </div>
+
+    <!-- Success Screen -->
+    <div id="success-screen" class="hidden success-screen">
+      <div style="font-size:64px;margin-bottom:16px">🎉</div>
+      <h2 style="font-size:24px;font-weight:800;margin-bottom:8px">Issue Reported!</h2>
+      <p style="color:var(--text-secondary);margin-bottom:8px">Your issue has been submitted successfully.</p>
+      <div style="background:var(--accent-dim);border:1px solid rgba(0,212,255,0.2);border-radius:12px;padding:16px;margin:20px auto;max-width:300px">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">Issue Number</div>
+        <div id="success-issue-num" style="font-size:20px;font-weight:800;color:var(--accent);font-family:monospace"></div>
+      </div>
+      <p style="color:var(--text-muted);font-size:13px;margin-bottom:20px">Our maintenance team will review and respond shortly.</p>
+      <a id="back-to-asset" href="#" class="btn btn-secondary">← Back to Asset Page</a>
+    </div>
+
+  </div>
+
+<script type="module">
+  import { supabase } from './js/supabase-client.js';
+  import { createIssue } from './js/data.js';
+  import { showToast } from './js/ui.js';
+
+  let assetData = null;
+  let aiWasUsed = false;
+  let aiEdited = false;
+
+  async function init() {
+    const params = new URLSearchParams(location.search);
+    const code = params.get('code');
+    if (!code) { window.location.href = 'index.html'; return; }
+
+    document.getElementById('back-btn').href = `public-asset.html?code=${code}`;
+    document.getElementById('back-to-asset').href = `public-asset.html?code=${code}`;
+
+    try {
+      const { data, error } = await supabase
+        .from('assets')
+        .select('id, name, asset_code, category, model, condition, location')
+        .eq('asset_code', code)
+        .single();
+      if (error || !data) throw new Error('Asset not found');
+
+      assetData = data;
+      document.getElementById('loading-state').classList.add('hidden');
+      document.getElementById('form-content').classList.remove('hidden');
+      document.getElementById('asset-name-display').textContent = `${data.name} (${data.asset_code})`;
+
+      // Watch for edits after AI fill
+      ['issue-title','issue-category','issue-priority','issue-description'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => { if (aiWasUsed) aiEdited = true; });
+      });
+    } catch (e) {
+      showToast('Asset not found.', 'error');
+    }
+  }
+
+  window.runAITriage = async () => {
+    const complaint = document.getElementById('raw-complaint').value.trim();
+    if (!complaint || complaint.length < 10) { showToast('Please describe the problem first (min 10 characters).', 'warning'); return; }
+
+    const btn = document.getElementById('ai-triage-btn');
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> AI Analyzing...`;
+
+    try {
+      // Call Supabase Edge Function (ai-triage)
+      const { data, error } = await supabase.functions.invoke('ai-triage', {
+        body: {
+          complaint,
+          assetContext: {
+            name: assetData.name,
+            category: assetData.category,
+            model: assetData.model,
+            condition: assetData.condition,
+            location: assetData.location,
+          }
+        }
+      });
+
+      if (error) throw error;
+      if (!data || data.error) throw new Error(data?.error || 'AI response invalid');
+
+      fillAIResult(data);
+    } catch (e) {
+      showToast(`AI triage failed: ${e.message}. Please fill manually.`, 'warning');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `🤖 Re-analyze with AI`;
+    }
+  };
+
+  function fillAIResult(result) {
+    aiWasUsed = true;
+    aiEdited = false;
+
+    // Fill form fields
+    if (result.title) document.getElementById('issue-title').value = result.title;
+    if (result.category) {
+      const sel = document.getElementById('issue-category');
+      for (let opt of sel.options) {
+        if (opt.value.toLowerCase().includes(result.category.toLowerCase())) { sel.value = opt.value; break; }
+      }
+    }
+    if (result.priority) document.getElementById('issue-priority').value = result.priority;
+    if (result.description) document.getElementById('issue-description').value = result.description;
+
+    // Show AI box
+    const box = document.getElementById('ai-result-box');
+    box.classList.remove('hidden');
+    document.getElementById('ai-filled-tag').style.display = 'inline-flex';
+
+    if (result.possible_causes?.length) {
+      document.getElementById('ai-possible-causes').style.display = 'block';
+      document.getElementById('causes-list').innerHTML = result.possible_causes.map(c => `<li>💡 ${c}</li>`).join('');
+    }
+    if (result.initial_checks?.length) {
+      document.getElementById('ai-checks').style.display = 'block';
+      document.getElementById('checks-list').innerHTML = result.initial_checks.map(c => `<li>🔍 ${c}</li>`).join('');
+    }
+    if (result.recurring_warning) {
+      document.getElementById('ai-recurring-warning').classList.remove('hidden');
+    }
+
+    showToast('AI suggestions ready! Review and edit before submitting.', 'success');
+  }
+
+  window.submitIssue = async () => {
+    const title = document.getElementById('issue-title').value.trim();
+    const description = document.getElementById('issue-description').value.trim() || document.getElementById('raw-complaint').value.trim();
+    const priority = document.getElementById('issue-priority').value;
+
+    if (!title) { showToast('Please enter an issue title.', 'warning'); return; }
+    if (!description) { showToast('Please describe the problem.', 'warning'); return; }
+
+    const btn = document.getElementById('submit-btn');
+    const spinner = document.getElementById('submit-spinner');
+    const btnText = document.getElementById('submit-text');
+    btn.disabled = true; spinner.classList.remove('hidden'); btnText.textContent = 'Submitting...';
+
+    try {
+      const issuePayload = {
+        asset_id: assetData.id,
+        title,
+        description,
+        category: document.getElementById('issue-category').value,
+        priority,
+        reporter_name: document.getElementById('reporter-name').value.trim() || 'Anonymous',
+        reporter_contact: document.getElementById('reporter-contact').value.trim(),
+        ai_suggested: aiWasUsed ? { title, priority, description } : null,
+        ai_edited: aiEdited,
+      };
+
+      // Handle file upload if present
+      const file = document.getElementById('evidence-file').files[0];
+      if (file) {
+        const ext = file.name.split('.').pop();
+        const path = `evidence/${Date.now()}.${ext}`;
+        const { error: uploadErr } = await supabase.storage.from('evidence').upload(path, file);
+        if (!uploadErr) {
+          const { data: urlData } = supabase.storage.from('evidence').getPublicUrl(path);
+          issuePayload.evidence_url = urlData.publicUrl;
+        }
+      }
+
+      const issue = await createIssue(issuePayload);
+
+      // Show success
+      document.getElementById('form-content').classList.add('hidden');
+      document.getElementById('success-screen').classList.remove('hidden');
+      document.getElementById('success-issue-num').textContent = issue.issue_number;
+    } catch (e) {
+      showToast(e.message || 'Failed to submit issue. Please try again.', 'error');
+    } finally {
+      btn.disabled = false; spinner.classList.add('hidden'); btnText.textContent = 'Submit Issue Report';
+    }
+  };
+
+  init();
+</script>
+</body>
+</html>

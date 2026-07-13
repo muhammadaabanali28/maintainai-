@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MaintainIQ — Login</title>
+  <meta name="description" content="MaintainIQ: AI-Powered QR Maintenance & Asset History Platform. Login to manage your assets." />
+  <link rel="stylesheet" href="css/main.css" />
+  <style>
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg-primary); }
+    .auth-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse at 20% 50%, rgba(0,212,255,0.08) 0%, transparent 60%),
+                  radial-gradient(ellipse at 80% 20%, rgba(124,77,255,0.08) 0%, transparent 50%);
+    }
+    .auth-wrapper { position: relative; z-index: 1; width: 100%; max-width: 420px; padding: 20px; }
+    .auth-logo { text-align: center; margin-bottom: 32px; }
+    .auth-logo .logo-mark { font-size: 32px; font-weight: 800; background: linear-gradient(135deg, var(--accent), #7C4DFF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .auth-logo p { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
+    .auth-card { background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 32px; backdrop-filter: blur(12px); }
+    .auth-tabs { display: flex; gap: 4px; background: rgba(255,255,255,0.04); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 24px; }
+    .auth-tab { flex: 1; text-align: center; padding: 8px; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; background: none; color: var(--text-secondary); transition: var(--transition); }
+    .auth-tab.active { background: var(--accent); color: #0A0F1E; }
+    .auth-form { display: none; }
+    .auth-form.active { display: block; }
+    .divider { text-align: center; color: var(--text-muted); font-size: 12px; margin: 16px 0; position: relative; }
+    .divider::before, .divider::after { content: ''; position: absolute; top: 50%; width: 40%; height: 1px; background: var(--border); }
+    .divider::before { left: 0; } .divider::after { right: 0; }
+    .demo-creds { background: var(--accent-dim); border: 1px solid rgba(0,212,255,0.2); border-radius: var(--radius-sm); padding: 12px; margin-top: 16px; font-size: 12px; }
+    .demo-creds p { color: var(--text-secondary); margin-bottom: 4px; }
+    .demo-creds code { color: var(--accent); font-family: monospace; }
+    .error-msg { background: var(--danger-dim); border: 1px solid rgba(255,82,82,0.3); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13px; color: var(--danger); margin-bottom: 16px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="auth-bg"></div>
+  <div class="auth-wrapper">
+    <div class="auth-logo">
+      <div class="logo-mark">🔧 MaintainIQ</div>
+      <p>AI-Powered Asset Maintenance Platform</p>
+    </div>
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchTab('login')" id="tab-login">Sign In</button>
+        <button class="auth-tab" onclick="switchTab('register')" id="tab-register">Register</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <div class="auth-form active" id="form-login">
+        <div class="error-msg" id="login-error"></div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" id="login-email" class="form-control" placeholder="admin@maintainiq.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="login-password" class="form-control" placeholder="••••••••" />
+        </div>
+        <button class="btn btn-primary w-full" id="login-btn" onclick="handleLogin()">
+          <span id="login-btn-text">Sign In</span>
+          <span class="spinner hidden" id="login-spinner"></span>
+        </button>
+        <div class="demo-creds">
+          <p>🎯 <strong>Demo Credentials:</strong></p>
+          <p>Admin: <code>admin@maintainiq.com</code> / <code>Admin@1234</code></p>
+          <p>Tech: <code>tech@maintainiq.com</code> / <code>Tech@1234</code></p>
+        </div>
+      </div>
+
+      <!-- REGISTER FORM -->
+      <div class="auth-form" id="form-register">
+        <div class="error-msg" id="register-error"></div>
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" id="reg-name" class="form-control" placeholder="Muhammad Ali" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" id="reg-email" class="form-control" placeholder="you@email.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="reg-password" class="form-control" placeholder="Min 8 characters" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role</label>
+          <select id="reg-role" class="form-control">
+            <option value="reporter">Reporter (Public)</option>
+            <option value="technician">Technician</option>
+            <option value="admin">Administrator</option>
+          </select>
+        </div>
+        <button class="btn btn-primary w-full" id="register-btn" onclick="handleRegister()">
+          <span id="register-btn-text">Create Account</span>
+          <span class="spinner hidden" id="register-spinner"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { login, register, getSession, redirectAfterLogin } from './js/auth.js';
+
+    // Check if already logged in
+    getSession().then(session => {
+      if (session) redirectAfterLogin();
+    });
+
+    window.switchTab = (tab) => {
+      document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+      document.getElementById(`tab-${tab}`).classList.add('active');
+      document.getElementById(`form-${tab}`).classList.add('active');
+    };
+
+    window.handleLogin = async () => {
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+      const btn = document.getElementById('login-btn');
+      const spinner = document.getElementById('login-spinner');
+      const btnText = document.getElementById('login-btn-text');
+
+      if (!email || !password) { showError(errEl, 'Please fill in all fields.'); return; }
+
+      btn.disabled = true; spinner.classList.remove('hidden'); btnText.textContent = 'Signing in...';
+      errEl.style.display = 'none';
+
+      try {
+        await login(email, password);
+        await redirectAfterLogin();
+      } catch (err) {
+        showError(errEl, err.message || 'Login failed. Check credentials.');
+      } finally {
+        btn.disabled = false; spinner.classList.add('hidden'); btnText.textContent = 'Sign In';
+      }
+    };
+
+    window.handleRegister = async () => {
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const role = document.getElementById('reg-role').value;
+      const errEl = document.getElementById('register-error');
+      const btn = document.getElementById('register-btn');
+
+      if (!name || !email || !password) { showError(errEl, 'Please fill in all fields.'); return; }
+      if (password.length < 8) { showError(errEl, 'Password must be at least 8 characters.'); return; }
+
+      btn.disabled = true;
+      try {
+        await register(email, password, name, role);
+        showError(errEl, '✅ Account created! Check your email to confirm, then sign in.', 'success');
+        window.switchTab('login');
+      } catch (err) {
+        showError(errEl, err.message || 'Registration failed.');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    function showError(el, msg, type = 'error') {
+      el.textContent = msg;
+      el.style.display = 'block';
+      if (type === 'success') { el.style.background = 'var(--success-dim)'; el.style.color = 'var(--success)'; el.style.borderColor = 'rgba(0,230,118,0.3)'; }
+    }
+
+    // Enter key support
+    document.addEventListener('keydown', e => { if (e.key === 'Enter') { const active = document.querySelector('.auth-form.active'); if (active.id === 'form-login') window.handleLogin(); else window.handleRegister(); } });
+  </script>
+</body>
+</html>

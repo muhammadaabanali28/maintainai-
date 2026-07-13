@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asset Detail — MaintainIQ</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    .detail-grid { display: grid; grid-template-columns: 1fr 360px; gap: 20px; }
+    .info-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .info-row:last-child { border-bottom: none; }
+    .info-label { color: var(--text-muted); font-size: 13px; }
+    .info-value { font-weight: 500; text-align: right; }
+    .print-label { display: none; }
+    @media print {
+      .app-shell > *:not(.main-content) { display: none; }
+      .topbar, .page-header, .detail-grid > *:last-child { display: none; }
+      .print-label { display: block; border: 2px solid #000; border-radius: 8px; padding: 20px; max-width: 300px; margin: 0 auto; text-align: center; }
+    }
+    @media (max-width: 900px) { .detail-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="btn btn-icon btn-secondary" id="menu-toggle">☰</button>
+        <a href="assets.html" class="btn btn-secondary btn-sm">← Back</a>
+        <span class="topbar-title" id="topbar-title">Asset Detail</span>
+      </div>
+      <div class="topbar-actions" id="topbar-actions"></div>
+    </header>
+
+    <main class="page-content">
+      <div id="loading-state">
+        <div class="skeleton" style="height:40px;width:300px;margin-bottom:16px"></div>
+        <div class="skeleton" style="height:300px;border-radius:16px"></div>
+      </div>
+
+      <div id="asset-content" class="hidden">
+        <div class="page-header">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <h1 id="asset-name-title"></h1>
+            <span id="asset-status-badge"></span>
+          </div>
+          <p id="asset-code-subtitle" style="color:var(--accent);font-family:monospace;font-size:14px"></p>
+        </div>
+
+        <div class="detail-grid">
+          <!-- LEFT: Info + History -->
+          <div>
+            <!-- Asset Info Card -->
+            <div class="card mb-4">
+              <h2 class="card-title mb-4">📋 Asset Information</h2>
+              <div id="asset-info-rows"></div>
+            </div>
+
+            <!-- Issues Card -->
+            <div class="card mb-4">
+              <div class="flex justify-between items-center mb-4">
+                <h2 class="card-title">⚠️ Issues History</h2>
+                <a id="report-issue-btn" href="#" class="btn btn-primary btn-sm">+ Report Issue</a>
+              </div>
+              <div id="asset-issues"></div>
+            </div>
+
+            <!-- Activity History -->
+            <div class="card">
+              <h2 class="card-title mb-4">📜 Activity Timeline</h2>
+              <div class="timeline" id="asset-history"></div>
+            </div>
+          </div>
+
+          <!-- RIGHT: QR + Actions -->
+          <div>
+            <div class="qr-container mb-4">
+              <div style="text-align:center;margin-bottom:8px">
+                <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px">Scan to Access</div>
+              </div>
+              <div id="qr-code" class="qr-canvas" style="background:#fff;padding:12px;border-radius:8px"></div>
+              <div class="qr-actions">
+                <button class="btn btn-secondary btn-sm" onclick="downloadQR()" title="Download QR">⬇️ Download</button>
+                <button class="btn btn-secondary btn-sm" onclick="copyLink()" title="Copy Link">🔗 Copy Link</button>
+                <a id="open-public-btn" href="#" target="_blank" class="btn btn-primary btn-sm">🌐 Public Page</a>
+              </div>
+            </div>
+
+            <!-- Print Label -->
+            <div class="card mb-4">
+              <h3 class="card-title mb-3">🖨️ Asset Label</h3>
+              <div class="print-label" id="print-label-preview" style="display:block;border:1px dashed var(--border);border-radius:8px;padding:16px;text-align:center">
+                <div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:8px">MaintainIQ</div>
+                <div id="pl-name" style="font-size:16px;font-weight:800;margin-bottom:4px"></div>
+                <div id="pl-code" style="font-size:12px;font-family:monospace;color:var(--accent);margin-bottom:4px"></div>
+                <div id="pl-location" style="font-size:11px;color:var(--text-muted);margin-bottom:12px"></div>
+                <div id="pl-qr" style="display:flex;justify-content:center;margin-bottom:8px"></div>
+                <div style="font-size:10px;color:var(--text-muted)">Scan QR to report issue</div>
+              </div>
+              <button class="btn btn-secondary w-full mt-2" onclick="window.print()">🖨️ Print Label</button>
+            </div>
+
+            <!-- Admin Actions -->
+            <div class="card" id="admin-actions-card" style="display:none">
+              <h3 class="card-title mb-3">⚙️ Admin Actions</h3>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <button class="btn btn-secondary btn-sm" onclick="openEditModal()">✏️ Edit Asset</button>
+                <button class="btn btn-danger btn-sm" onclick="retireAsset()">🚫 Mark Retired</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script type="module">
+  import { initLayout, showToast, statusBadge, formatDate, timeAgo } from './js/ui.js';
+  import { getAssetById, getIssues, getAssetHistory, updateAsset } from './js/data.js';
+
+  let asset = null;
+  let qrInstance = null;
+
+  async function init() {
+    const user = await initLayout('Asset Detail', 'assets');
+    if (!user) return;
+
+    const params = new URLSearchParams(location.search);
+    const id = params.get('id');
+    if (!id) { window.location.href = 'assets.html'; return; }
+
+    try {
+      const [a, issues, history] = await Promise.all([
+        getAssetById(id),
+        getIssues({ asset_id: id }),
+        getAssetHistory(id),
+      ]);
+      asset = a;
+      renderAsset(user);
+      renderIssues(issues);
+      renderHistory(history);
+      generateQR();
+    } catch (e) {
+      showToast('Failed to load asset', 'error');
+    }
+  }
+
+  function renderAsset(user) {
+    document.getElementById('loading-state').classList.add('hidden');
+    document.getElementById('asset-content').classList.remove('hidden');
+
+    document.getElementById('asset-name-title').textContent = asset.name;
+    document.getElementById('asset-status-badge').innerHTML = statusBadge(asset.status);
+    document.getElementById('asset-code-subtitle').textContent = `Code: ${asset.asset_code}`;
+
+    document.getElementById('asset-info-rows').innerHTML = [
+      ['Category', asset.category],
+      ['Location', `📍 ${asset.location}`],
+      ['Condition', asset.condition],
+      ['Model', asset.model || '—'],
+      ['Serial Number', asset.serial_number || '—'],
+      ['Assigned Technician', asset.assigned_technician?.full_name || '—'],
+      ['Last Service', formatDate(asset.last_service_date)],
+      ['Next Service', formatDate(asset.next_service_date)],
+      ['Registered', formatDate(asset.created_at)],
+    ].map(([label, val]) => `
+      <div class="info-row">
+        <span class="info-label">${label}</span>
+        <span class="info-value">${val}</span>
+      </div>
+    `).join('');
+
+    // Print label
+    document.getElementById('pl-name').textContent = asset.name;
+    document.getElementById('pl-code').textContent = asset.asset_code;
+    document.getElementById('pl-location').textContent = `📍 ${asset.location}`;
+
+    // Public page link
+    const publicUrl = `${location.origin}/public-asset.html?code=${asset.asset_code}`;
+    document.getElementById('open-public-btn').href = publicUrl;
+    document.getElementById('report-issue-btn').href = `report-issue.html?code=${asset.asset_code}`;
+
+    // Topbar actions
+    document.getElementById('topbar-actions').innerHTML = `<a href="report-issue.html?code=${asset.asset_code}" class="btn btn-primary btn-sm">⚠️ Report Issue</a>`;
+
+    // Admin actions
+    if (user.role === 'admin') document.getElementById('admin-actions-card').style.display = 'block';
+  }
+
+  function generateQR() {
+    const publicUrl = `${location.origin}/public-asset.html?code=${asset.asset_code}`;
+    const container = document.getElementById('qr-code');
+    container.innerHTML = '';
+    qrInstance = new QRCode(container, { text: publicUrl, width: 180, height: 180, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+
+    // Also render in print label
+    const plQr = document.getElementById('pl-qr');
+    plQr.innerHTML = '';
+    new QRCode(plQr, { text: publicUrl, width: 120, height: 120, colorDark: '#000000', colorLight: '#ffffff' });
+  }
+
+  window.downloadQR = () => {
+    const canvas = document.querySelector('#qr-code canvas');
+    if (!canvas) { showToast('QR not ready', 'warning'); return; }
+    const link = document.createElement('a');
+    link.download = `QR-${asset.asset_code}.png`;
+    link.href = canvas.toDataURL();
+    link.click();
+    showToast('QR downloaded!', 'success');
+  };
+
+  window.copyLink = () => {
+    const url = `${location.origin}/public-asset.html?code=${asset.asset_code}`;
+    navigator.clipboard.writeText(url).then(() => showToast('Public link copied!', 'success'));
+  };
+
+  function renderIssues(issues) {
+    const el = document.getElementById('asset-issues');
+    if (!issues.length) { el.innerHTML = `<div class="empty-state" style="padding:24px"><div class="empty-icon" style="font-size:28px">✅</div><p>No issues reported</p></div>`; return; }
+    el.innerHTML = `<div class="table-wrapper"><table>
+      <thead><tr><th>Issue #</th><th>Title</th><th>Priority</th><th>Status</th><th></th></tr></thead>
+      <tbody>${issues.map(i => `<tr>
+        <td><code style="color:var(--accent);font-size:11px">${i.issue_number}</code></td>
+        <td style="font-size:13px">${i.title}</td>
+        <td style="font-size:12px;color:var(--warning)">${i.priority}</td>
+        <td><span class="badge" style="background:rgba(255,255,255,0.06);color:var(--text-secondary);font-size:10px">${i.status}</span></td>
+        <td><a href="issue-detail.html?id=${i.id}" class="btn btn-secondary btn-sm">View</a></td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  function renderHistory(history) {
+    const el = document.getElementById('asset-history');
+    if (!history.length) { el.innerHTML = `<p style="color:var(--text-muted);font-size:13px">No activity yet.</p>`; return; }
+    el.innerHTML = history.map(h => `
+      <div class="timeline-item">
+        <div class="timeline-time">${timeAgo(h.created_at)} — ${h.actor_name}</div>
+        <div class="timeline-action">${h.action}</div>
+        ${h.notes ? `<div class="timeline-detail">${h.notes}</div>` : ''}
+      </div>
+    `).join('');
+  }
+
+  window.retireAsset = async () => {
+    if (!confirm('Mark this asset as Retired? This cannot be easily undone.')) return;
+    try {
+      await updateAsset(asset.id, { status: 'Retired' });
+      showToast('Asset marked as Retired.', 'success');
+      setTimeout(() => location.reload(), 1000);
+    } catch (e) { showToast('Failed to update asset', 'error'); }
+  };
+
+  init();
+</script>
+</body>
+</html>

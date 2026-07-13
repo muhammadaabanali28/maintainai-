@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Issues — MaintainIQ</title>
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="btn btn-icon btn-secondary" id="menu-toggle">☰</button>
+        <span class="topbar-title" id="topbar-title">Issues</span>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <div class="page-header">
+        <h1>Maintenance Issues</h1>
+        <p>Track, assign, and resolve all reported asset issues.</p>
+      </div>
+
+      <div class="filter-bar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" placeholder="Search issues, assets..." />
+        </div>
+        <select class="filter-select" id="filter-status">
+          <option value="">All Statuses</option>
+          <option>Reported</option><option>Assigned</option><option>Inspection Started</option>
+          <option>Maintenance In Progress</option><option>Waiting for Parts</option>
+          <option>Resolved</option><option>Closed</option><option>Reopened</option>
+        </select>
+        <select class="filter-select" id="filter-priority">
+          <option value="">All Priorities</option>
+          <option>Critical</option><option>High</option><option>Medium</option><option>Low</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="clearFilters()">✕ Clear</button>
+      </div>
+
+      <div id="issues-container">
+        <div class="skeleton" style="height:280px;border-radius:16px"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script type="module">
+  import { initLayout, showToast, statusBadge, priorityBadge, formatDateTime } from './js/ui.js';
+  import { getIssues } from './js/data.js';
+
+  let allIssues = [];
+  let currentUser = null;
+
+  async function init() {
+    currentUser = await initLayout('Issues', 'issues');
+    if (!currentUser) return;
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('filter') === 'critical') document.getElementById('filter-priority').value = 'Critical';
+    if (params.get('filter') === 'assigned') { /* will filter after load */ }
+
+    await loadIssues();
+    document.getElementById('search-input').addEventListener('input', filterIssues);
+    document.getElementById('filter-status').addEventListener('change', filterIssues);
+    document.getElementById('filter-priority').addEventListener('change', filterIssues);
+  }
+
+  async function loadIssues() {
+    try {
+      allIssues = await getIssues();
+      // If technician, filter to assigned
+      const params = new URLSearchParams(location.search);
+      if (params.get('filter') === 'assigned' && currentUser.role === 'technician') {
+        allIssues = allIssues.filter(i => i.assigned_to === currentUser.id);
+      }
+      filterIssues();
+    } catch (e) { showToast('Failed to load issues', 'error'); }
+  }
+
+  function filterIssues() {
+    const search = document.getElementById('search-input').value.toLowerCase();
+    const status = document.getElementById('filter-status').value;
+    const priority = document.getElementById('filter-priority').value;
+
+    const filtered = allIssues.filter(i => {
+      const matchSearch = !search || i.title.toLowerCase().includes(search) || (i.issue_number||'').toLowerCase().includes(search) || (i.asset?.name||'').toLowerCase().includes(search);
+      const matchStatus = !status || i.status === status;
+      const matchPriority = !priority || i.priority === priority;
+      return matchSearch && matchStatus && matchPriority;
+    });
+    renderIssues(filtered);
+  }
+
+  function renderIssues(issues) {
+    const el = document.getElementById('issues-container');
+    if (!issues.length) {
+      el.innerHTML = `<div class="empty-state"><div class="empty-icon">✅</div><h3>No issues found</h3><p>Try adjusting your filters.</p></div>`;
+      return;
+    }
+    el.innerHTML = `<div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Issue #</th>
+            <th>Title</th>
+            <th>Asset</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Reporter</th>
+            <th>Assigned To</th>
+            <th>Date</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${issues.map(i => `
+            <tr style="${i.priority==='Critical'?'border-left:3px solid var(--danger)':''}">
+              <td><code style="color:var(--accent);font-size:11px">${i.issue_number}</code></td>
+              <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500">${i.title}</td>
+              <td style="font-size:12px;color:var(--text-secondary)">${i.asset?.name||'—'}<br><span style="color:var(--text-muted)">${i.asset?.location||''}</span></td>
+              <td>${priorityBadge(i.priority)}</td>
+              <td><span class="badge" style="background:rgba(255,255,255,0.06);color:var(--text-secondary);font-size:10px">${i.status}</span></td>
+              <td style="font-size:12px;color:var(--text-secondary)">${i.reporter_name||'—'}</td>
+              <td style="font-size:12px;color:var(--text-secondary)">${i.assigned_user?.full_name||'<span style="color:var(--warning)">Unassigned</span>'}</td>
+              <td style="font-size:11px;color:var(--text-muted)">${new Date(i.created_at).toLocaleDateString()}</td>
+              <td><a href="issue-detail.html?id=${i.id}" class="btn btn-secondary btn-sm">View</a></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  }
+
+  window.clearFilters = () => {
+    document.getElementById('search-input').value = '';
+    document.getElementById('filter-status').value = '';
+    document.getElementById('filter-priority').value = '';
+    filterIssues();
+  };
+
+  init();
+</script>
+</body>
+</html>
